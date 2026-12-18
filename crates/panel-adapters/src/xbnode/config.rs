@@ -388,6 +388,9 @@ impl NodeResponse {
                     .collect();
                 return Ok(TlsIdentity::SelfSigned { server_names });
             }
+            if let Some(domain) = local_domain.map(str::trim).filter(|name| !name.is_empty()) {
+                return crate::acme::panel_request("http", Some(domain), None, &Value::Null, None);
+            }
             bail!("Xboard TLS requires cert_config or a local tls_certificates entry");
         };
         match config.mode() {
