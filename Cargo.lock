@@ -2006,7 +2006,6 @@ dependencies = [
  "http",
  "ipnet",
  "serde",
- "uuid",
  "yaml_serde",
  "zeroize",
 ]

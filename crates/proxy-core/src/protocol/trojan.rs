@@ -16,7 +16,9 @@ pub fn password_key(password: &str) -> Password {
     const HEX: &[u8] = b"0123456789abcdef";
     let mut output = [0; 56];
     for (pair, byte) in output
-        .chunks_exact_mut(2)
+        .as_chunks_mut::<2>()
+        .0
+        .iter_mut()
         .zip(Sha224::digest(password.as_bytes()).as_slice())
     {
         pair[0] = HEX[usize::from(byte >> 4)];

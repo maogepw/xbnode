@@ -178,7 +178,7 @@ fn firefox() -> Result<ClientHelloPlan, Error> {
 
 fn shuffle(extensions: &mut [u16]) -> Result<(), Error> {
     let random = random_bytes::<32>()?;
-    for (index, sample) in (1..extensions.len()).rev().zip(random.chunks_exact(2)) {
+    for (index, sample) in (1..extensions.len()).rev().zip(random.as_chunks::<2>().0) {
         let sample = usize::from(u16::from_be_bytes([sample[0], sample[1]]));
         extensions.swap(index, sample % (index + 1));
     }

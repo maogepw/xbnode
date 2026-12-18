@@ -37,7 +37,7 @@ pub(super) fn parse_id(text: &str) -> Result<[u8; 8]> {
         "invalid REALITY short ID"
     );
     let mut output = [0u8; 8];
-    for (index, pair) in text.as_bytes().chunks_exact(2).enumerate() {
+    for (index, pair) in text.as_bytes().as_chunks::<2>().0.iter().enumerate() {
         let hex = std::str::from_utf8(pair)?;
         output[index] = u8::from_str_radix(hex, 16)?;
     }

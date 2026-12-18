@@ -102,6 +102,7 @@ fn collect(path: &Path) -> Result<Sample> {
     }
 }
 
+#[cfg(any(target_os = "linux", windows))]
 fn usage(total: u64, free: u64) -> Usage {
     Usage {
         total,

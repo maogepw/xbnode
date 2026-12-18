@@ -161,7 +161,7 @@ fn chrome(
         signatures.splice(..0, [signature_grease, 0x0904, 0x0905, 0x0906]);
     }
     // Chrome permutes the regular extensions between two fixed GREASE slots.
-    for (index, sample) in (1..order.len()).rev().zip(random[7..].chunks_exact(2)) {
+    for (index, sample) in (1..order.len()).rev().zip(random[7..].as_chunks::<2>().0) {
         let sample = usize::from(u16::from_le_bytes([sample[0], sample[1]]));
         order.swap(index, sample % (index + 1));
     }

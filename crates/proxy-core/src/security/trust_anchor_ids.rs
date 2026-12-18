@@ -85,8 +85,10 @@ pub(super) fn requested(roots: &RootCertStore) -> Vec<u8> {
         if let Some(index) = KNOWN_IDS.iter().position(|(identity, _)| {
             const HEX: &[u8; 16] = b"0123456789abcdef";
             hash.iter()
-                .zip(identity.as_bytes().chunks_exact(2))
-                .all(|(value, hex)| hex == [HEX[(value >> 4) as usize], HEX[(value & 15) as usize]])
+                .zip(identity.as_bytes().as_chunks::<2>().0)
+                .all(|(value, hex)| {
+                    *hex == [HEX[(value >> 4) as usize], HEX[(value & 15) as usize]]
+                })
         }) {
             supported[index] = true;
         }

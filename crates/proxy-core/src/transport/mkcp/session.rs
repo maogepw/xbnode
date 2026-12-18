@@ -253,8 +253,8 @@ pub(super) async fn run(config: Arc<Config>, mut peer: Peer, io: DuplexStream) -
                                 tx.peer_end = tx.peer_end.max(window_end);
                                 tx.acknowledge(delivered);
                                 let mut largest = None;
-                                for value in confirmed.chunks_exact(4) {
-                                    let seq = u32::from_be_bytes(value.try_into().expect("ACK number size"));
+                                for value in confirmed.as_chunks::<4>().0 {
+                                    let seq = u32::from_be_bytes(*value);
                                     if tx.segments.remove(&seq).is_some() {
                                         largest = largest.max(Some(seq));
                                     }

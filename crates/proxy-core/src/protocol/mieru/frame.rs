@@ -158,8 +158,8 @@ impl Entropy {
         let mut mask = self.mask;
         let mut result = Vec::with_capacity(self.length);
         let mut padding = None;
-        for wire in payload.chunks_exact(8) {
-            let word = u64::from_be_bytes(wire.try_into()?);
+        for wire in payload.as_chunks::<8>().0 {
+            let word = u64::from_be_bytes(*wire);
             let count = (self.length - result.len()).min(self.source_bytes);
             let mut source_bits = count * 8;
             let mut gathered = 0u64;

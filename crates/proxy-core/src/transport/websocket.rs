@@ -24,6 +24,8 @@ fn config() -> WebSocketConfig {
         .max_message_size(Some(1024 * 1024))
 }
 
+// The handler signature is fixed by tungstenite; its `ErrorResponse` Err variant is large.
+#[allow(clippy::result_large_err)]
 pub(super) async fn accept(stream: Stream, path: &str) -> Result<Stream> {
     use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
     let handler = |request: &Request, response: Response| {

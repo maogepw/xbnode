@@ -5,7 +5,7 @@ use blake3::{Hasher, hazmat::HasherExt};
 pub fn key(context: &[u8], material: &[u8]) -> [u8; 32] {
     let words = context_hash(context, 0, true);
     let mut hash = [0; 32];
-    for (bytes, word) in hash.chunks_exact_mut(4).zip(words) {
+    for (bytes, word) in hash.as_chunks_mut::<4>().0.iter_mut().zip(words) {
         bytes.copy_from_slice(&word.to_le_bytes());
     }
     *Hasher::new_from_context_key(&hash)
