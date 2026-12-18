@@ -51,7 +51,7 @@ done
 # 交互式向导：无参数且带 --interactive（或 TTY 下无参数）时询问是否自动生成配置。
 run_wizard() {
     local answer interface host key ids= mid= deploy= proto=
-    local answer interface host key ids= mid= deploy= proto= cmode cfile kfile
+    local answer interface host key ids= mid= deploy= proto= cmode= cfile= kfile=
     printf '是否自动生成配置文件？[y/N] '
     read -r answer
     [[ $answer == y || $answer == Y ]] || { printf '跳过配置生成，仅安装二进制。\n'; return 0; }
@@ -98,14 +98,23 @@ run_wizard() {
     printf '通信密钥（面板 系统配置→节点配置→通讯密钥，或节点行「复制」）：'
     read -r key
     if [[ $interface == xbnode && $deploy == node ]]; then
-        printf '证书模式（none/http/dns/self/file）[none]：'
+        printf '证书模式：\n  1. none（不启用证书）\n  2. http（ACME HTTP-01 自动申请）\n  3. dns（ACME DNS-01 自动申请）\n  4. self（自签证书）\n  5. file（已有证书文件）\n选择 [1]：'
         read -r cmode
-        cmode=${cmode:-none}
+        case ${cmode:-1} in
+            1 | none) cmode=none ;;
+            2 | http) cmode=http ;;
+            3 | dns) cmode=dns ;;
+            4 | self) cmode=self ;;
+            5 | file) cmode=file ;;
+            *) fail '无效的证书模式选择，请输入 1-5。' ;;
+        esac
         if [[ $cmode == file ]]; then
             printf '证书文件路径（PEM）：'
             read -r cfile
             printf '私钥文件路径（PEM）：'
             read -r kfile
+        elif [[ $cmode == http || $cmode == dns ]]; then
+            printf '提示：证书由 xbnode 运行时经 ACME 自动申请（%s 模式），需面板节点已开启 TLS 且 cert_mode 一致。\n' "$cmode"
         fi
     fi
     if [[ $interface == xbnode ]]; then

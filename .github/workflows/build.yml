@@ -4,7 +4,23 @@ on:
   push:
     branches: [main]
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    paths:
+      - 'apps/**'
+      - 'crates/**'
+      - 'scripts/**'
+      - 'contrib/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/build.yml'
   pull_request:
+    paths:
+      - 'apps/**'
+      - 'crates/**'
+      - 'scripts/**'
+      - 'contrib/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/build.yml'
   workflow_dispatch:
 
 permissions:
@@ -17,6 +33,7 @@ jobs:
   build:
     name: ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
+    if: github.ref_type == 'tag' || !contains(github.event.head_commit.message, '[skip ci]')
     strategy:
       fail-fast: false
       matrix:
@@ -113,6 +130,7 @@ jobs:
 
   licenses:
     runs-on: ubuntu-24.04
+    if: github.ref_type == 'tag' || !contains(github.event.head_commit.message, '[skip ci]')
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
