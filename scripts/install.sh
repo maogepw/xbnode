@@ -16,6 +16,7 @@ node_type=
 cert_mode=
 cert_file=
 key_file=
+sni_domain=
 interactive=false
 support_domain=true
 while (($#)); do
@@ -51,7 +52,6 @@ done
 
 # 交互式向导：无参数且带 --interactive（或 TTY 下无参数）时询问是否自动生成配置。
 run_wizard() {
-    local answer interface host key ids= mid= deploy= proto=
     local answer interface host key ids= mid= deploy= proto= cmode= cfile= kfile= sni=
     printf '是否自动生成配置文件？[y/N] '
     read -r answer
@@ -335,6 +335,11 @@ binary=/usr/local/bin/xbnode
 exec 9>/run/lock/xbnode-install.lock
 flock -n 9 || fail '另一个安装进程正在运行。'
 
+# 旧二进制不支持 domain：先剥掉已有配置里的 domain，再走下面的比对，避免误判为"已有配置"而失败。
+if [[ $support_domain == false && -e $config ]]; then
+    sed -i '/^    domain: /d' "$config"
+fi
+
 create_config=false
 if [[ ! -e $config && ! -L $config ]]; then
     create_config=true
@@ -344,10 +349,6 @@ elif [[ -n $panel_interface ]] && ! cmp -s "$config" <(write_config); then
     else
         fail "已有配置 $config，请在文件的 remote_configs 下修改或添加面板。"
     fi
-fi
-# 旧二进制不支持 domain：把已有配置里的 domain 剥掉，避免校验失败。
-if [[ $support_domain == false && -e $config ]]; then
-    sed -i '/^    domain: /d' "$config"
 fi
 
 if ! id xbnode >/dev/null 2>&1; then
