@@ -1,0 +1,168 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUST_VERSION: '1.92.0'
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-amd64
+            runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            binary: xbnode
+            asset: xbnode-linux-amd64
+          - platform: linux-arm64
+            runner: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            binary: xbnode
+            asset: xbnode-linux-arm64
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_PROFILE_RELEASE_STRIP: debuginfo
+      AWS_LC_SYS_PREBUILT_NASM: '1'
+      TARGET: ${{ matrix.target }}
+      BINARY: ${{ matrix.binary }}
+      ASSET: ${{ matrix.asset }}
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Rust
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal --target "$TARGET"
+      - name: Compile
+        run: cargo +"$RUST_VERSION" build --locked --release --package xbnode --target "$TARGET"
+      - name: Verify binary
+        run: |
+          binary="target/$TARGET/release/$BINARY"
+          version=$("$binary" --version)
+          echo "$version"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$version" != "xbnode ${GITHUB_REF_NAME#v}" ]]; then
+            echo "Release tag $GITHUB_REF_NAME does not match binary version $version" >&2
+            exit 1
+          fi
+          printf 'schema_version: 2\n' > smoke.yaml
+          "$binary" check --config smoke.yaml
+          bash -n scripts/install.sh
+      - name: Prepare release assets
+        run: |
+          mkdir -p dist
+          cp "target/$TARGET/release/$BINARY" "dist/$ASSET"
+      - name: Verify systemd installer
+        if: runner.os == 'Linux' && github.event_name != 'pull_request'
+        run: |
+          version=$("target/$TARGET/release/$BINARY" --version)
+          tag="v${version#xbnode }"
+          release="$RUNNER_TEMP/xbnode-release"
+          assets="$release/releases/download/$tag"
+          mkdir -p "$assets"
+          cp "dist/$ASSET" "$assets/"
+          chmod a-x "$assets/$ASSET"
+          (cd "$assets" && sha256sum "$ASSET" > SHA256SUMS)
+          mkdir -p "$release/raw/main/scripts"
+          cp scripts/xbnode-admin.sh "$release/raw/main/scripts/"
+          installer="$release/install.sh"
+          sed "s|^repository=.*|repository=file://$release|" scripts/install.sh > "$installer"
+          sudo bash "$installer" "$tag"
+          test ! -e /usr/local/share/doc/xbnode
+          python -u -m http.server --bind 127.0.0.1 18080 > "$release/panel.log" 2>&1 &
+          panel_pid=$!
+          trap 'kill "$panel_pid"' EXIT
+          panel=(--interface v2node --api-host http://127.0.0.1:18080 --node-id 12,13 --api-key 'test"key\value')
+          sudo bash "$installer" "$tag" "${panel[@]}"
+          sudo grep -Fx '    interface: v2node' /etc/xbnode/xbnode.yaml
+          sudo grep -Fx '    token: "test\"key\\value"' /etc/xbnode/xbnode.yaml
+          sudo bash "$installer" "$tag" "${panel[@]}"
+          if sudo bash "$installer" "$tag" "${panel[@]}" --node-id 99; then
+            echo 'The installer accepted a replacement for the existing panel' >&2
+            exit 1
+          fi
+          sudo grep -Fx '    node_ids: [12, 13]' /etc/xbnode/xbnode.yaml
+          systemctl is-enabled --quiet xbnode.service
+          systemctl is-active --quiet xbnode.service
+          for attempt in {1..10}; do
+            if grep -q 'node_id=12' "$release/panel.log" && grep -q 'node_id=13' "$release/panel.log"; then
+              break
+            fi
+            sleep 1
+          done
+          grep -q 'node_id=12' "$release/panel.log"
+          grep -q 'node_id=13' "$release/panel.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+
+  licenses:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Rust
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal
+      - name: Collect release licenses
+        run: |
+          mkdir -p dist
+          RUSTUP_TOOLCHAIN="$RUST_VERSION" python scripts/collect_licenses.py "$RUST_VERSION" dist/licenses \
+            x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: licenses
+          path: dist/licenses
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [build, licenses]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish release
+        run: |
+          cp scripts/install.sh dist/
+          (cd dist && sha256sum xbnode-* licenses install.sh > SHA256SUMS)
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft); then
+            if [[ "$draft" == false ]]; then
+              echo "Release $TAG is already published."
+              exit 0
+            fi
+          else
+            gh release create "$TAG" --verify-tag --draft --title "Xbnode $TAG" --generate-notes
+          fi
+          gh release upload "$TAG" dist/* --clobber
+          notes=".github/release-notes/$TAG.md"
+          if [[ -f "$notes" ]]; then
+            gh release edit "$TAG" --notes-file "$notes" --draft=false
+          else
+            gh release edit "$TAG" --draft=false
+          fi
