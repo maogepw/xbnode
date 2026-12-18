@@ -139,6 +139,7 @@ impl NodeResponse {
         local: Option<&PanelCertificateFiles>,
         default_mptcp: bool,
         geodata: Option<&GeoData>,
+        local_domain: Option<&str>,
     ) -> Result<Node> {
         // Normalize PHP empty arrays [] -> {} for object-typed settings fields.
         if matches!(&self.settings.network_settings, Value::Array(arr) if arr.is_empty()) {
@@ -251,7 +252,9 @@ impl NodeResponse {
             self.normalize_reality()?;
         }
         let security = if self.settings.tls == Some(1) {
-            Some(NodeSecurity::Tls(self.certificate(local).await?))
+            Some(NodeSecurity::Tls(
+                self.certificate(local, local_domain).await?,
+            ))
         } else {
             None
         };
@@ -337,8 +340,13 @@ impl NodeResponse {
         Ok(())
     }
 
-    fn candidate_domain<'a>(&'a self, cert_domain: Option<&'a str>) -> Option<&'a str> {
+    fn candidate_domain<'a>(
+        &'a self,
+        local_domain: Option<&'a str>,
+        cert_domain: Option<&'a str>,
+    ) -> Option<&'a str> {
         [
+            local_domain,
             cert_domain,
             self.domain.as_deref(),
             self.server_name.as_deref(),
@@ -354,7 +362,11 @@ impl NodeResponse {
         .find(|name| !name.is_empty())
     }
 
-    async fn certificate(&self, local: Option<&PanelCertificateFiles>) -> Result<TlsIdentity> {
+    async fn certificate(
+        &self,
+        local: Option<&PanelCertificateFiles>,
+        local_domain: Option<&str>,
+    ) -> Result<TlsIdentity> {
         if let Some(files) = local {
             let certificate = tokio::fs::read_to_string(&files.certificate_file)
                 .await
@@ -370,7 +382,7 @@ impl NodeResponse {
         let Some(config) = self.cert_config.as_ref() else {
             if self.auto_tls {
                 let server_names = self
-                    .candidate_domain(None)
+                    .candidate_domain(local_domain, None)
                     .into_iter()
                     .map(str::to_owned)
                     .collect();
@@ -404,13 +416,13 @@ impl NodeResponse {
                 )
             }
             "self" => {
-                let server_name = self.candidate_domain(config.domain.as_deref());
+                let server_name = self.candidate_domain(local_domain, config.domain.as_deref());
                 Ok(TlsIdentity::SelfSigned {
                     server_names: server_name.into_iter().map(str::to_owned).collect(),
                 })
             }
             mode @ ("http" | "dns") => {
-                let domain = self.candidate_domain(config.domain.as_deref());
+                let domain = self.candidate_domain(local_domain, config.domain.as_deref());
                 crate::acme::panel_request(
                     mode,
                     domain,
@@ -421,7 +433,7 @@ impl NodeResponse {
             }
             "none" => {
                 if self.auto_tls {
-                    let server_name = self.candidate_domain(config.domain.as_deref());
+                    let server_name = self.candidate_domain(local_domain, config.domain.as_deref());
                     return Ok(TlsIdentity::SelfSigned {
                         server_names: server_name.into_iter().map(str::to_owned).collect(),
                     });
@@ -512,7 +524,7 @@ mod tests {
             }
         });
         let resp: NodeResponse = serde_json::from_value(payload).unwrap();
-        let node = resp.decode(None, false, None).await.unwrap();
+        let node = resp.decode(None, false, None, None).await.unwrap();
         assert_eq!(node.listen.port(), 8443);
         assert!(node.accept_proxy_protocol);
         assert!(node.mptcp);
@@ -535,7 +547,7 @@ mod tests {
             "base_config": { "pull_interval": 60, "push_interval": 60 }
         });
         let resp: NodeResponse = serde_json::from_value(payload).unwrap();
-        let err = resp.decode(None, false, None).await.err().unwrap();
+        let err = resp.decode(None, false, None, None).await.err().unwrap();
         assert!(err.to_string().contains("Xbnode routing policy"));
     }
 
@@ -607,7 +619,7 @@ mod tests {
             "base_config": { "pull_interval": 60, "push_interval": 60 }
         });
         let resp: NodeResponse = serde_json::from_value(payload).unwrap();
-        let node = resp.decode(None, false, None).await.unwrap();
+        let node = resp.decode(None, false, None, None).await.unwrap();
         match node.protocol {
             NodeProtocol::Hysteria2 { obfs, .. } => {
                 assert_eq!(obfs.as_deref(), Some("secret-password"));
@@ -631,7 +643,7 @@ mod tests {
                     json!({ "cert_mode": "self", "domain": "naive.example.com" });
             }
             let resp: NodeResponse = serde_json::from_value(payload).unwrap();
-            let node = resp.decode(None, false, None).await.unwrap();
+            let node = resp.decode(None, false, None, None).await.unwrap();
             match proto {
                 "socks" => assert!(matches!(node.protocol, NodeProtocol::Socks5)),
                 "http" => assert!(matches!(node.protocol, NodeProtocol::Http)),
@@ -655,7 +667,7 @@ mod tests {
             "base_config": { "pull_interval": 60, "push_interval": 60 }
         });
         let resp: NodeResponse = serde_json::from_value(payload).unwrap();
-        let err = resp.decode(None, false, None).await.err().unwrap();
+        let err = resp.decode(None, false, None, None).await.err().unwrap();
         assert!(err.to_string().contains("local tls_certificates"));
     }
 }

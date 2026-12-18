@@ -199,6 +199,7 @@ impl Sources {
                             proxy.clone(),
                             binding.mptcp,
                             geodata,
+                            binding.domain,
                         )
                         .with_context(|| format!("{field}.url"))?,
                     );
@@ -243,6 +244,7 @@ impl Sources {
                             proxy.clone(),
                             binding.mptcp,
                             geodata,
+                            binding.domain,
                         )
                         .with_context(|| format!("{field}.url"))?,
                     );

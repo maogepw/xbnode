@@ -52,6 +52,7 @@ pub struct TunSelection {
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "interface", rename_all = "snake_case", deny_unknown_fields)]
+#[allow(clippy::large_enum_variant)]
 pub enum RemoteConfig {
     V2node(PanelBinding),
     Xbnode(XboardMode),
@@ -117,6 +118,8 @@ pub struct XboardBinding {
     pub mptcp: bool,
     #[serde(default)]
     pub proxy_protocol_trusted_cidrs: Vec<ipnet::IpNet>,
+    #[serde(default)]
+    pub domain: Option<String>,
     pub geodata: Option<crate::GeoData>,
 }
 
@@ -136,6 +139,8 @@ pub struct XboardNodeBinding {
     pub mptcp: bool,
     #[serde(default)]
     pub proxy_protocol_trusted_cidrs: Vec<ipnet::IpNet>,
+    #[serde(default)]
+    pub domain: Option<String>,
     pub geodata: Option<crate::GeoData>,
 }
 

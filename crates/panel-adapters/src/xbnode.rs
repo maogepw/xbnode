@@ -46,6 +46,7 @@ pub struct Xboard {
     certificates: BTreeMap<String, PanelCertificateFiles>,
     mptcp: bool,
     geodata: Option<GeoData>,
+    domain: Option<String>,
     v1_report_fallback: AtomicBool,
     client: Client,
     pulls: Semaphore,
@@ -146,6 +147,7 @@ impl Acknowledgement {
 }
 
 impl Xboard {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         url: &str,
         machine_id: u64,
@@ -154,6 +156,7 @@ impl Xboard {
         proxy: Option<Proxy>,
         mptcp: bool,
         geodata: Option<GeoData>,
+        domain: Option<String>,
     ) -> Result<Self> {
         ensure!(machine_id > 0, "Xboard machine ID must be positive");
         Self::build(
@@ -164,9 +167,11 @@ impl Xboard {
             proxy,
             mptcp,
             geodata,
+            domain,
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn new_node(
         url: &str,
         node_type: Option<String>,
@@ -175,6 +180,7 @@ impl Xboard {
         proxy: Option<Proxy>,
         mptcp: bool,
         geodata: Option<GeoData>,
+        domain: Option<String>,
     ) -> Result<Self> {
         let node_type = node_type
             .map(|value| value.trim().to_owned())
@@ -187,9 +193,11 @@ impl Xboard {
             proxy,
             mptcp,
             geodata,
+            domain,
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn build(
         url: &str,
         mode: XboardMode,
@@ -198,6 +206,7 @@ impl Xboard {
         proxy: Option<Proxy>,
         mptcp: bool,
         geodata: Option<GeoData>,
+        domain: Option<String>,
     ) -> Result<Self> {
         let base =
             Url::parse(&format!("{}/", url.trim_end_matches('/'))).context("invalid Xboard URL")?;
@@ -227,6 +236,7 @@ impl Xboard {
             certificates,
             mptcp,
             geodata,
+            domain,
             v1_report_fallback: AtomicBool::new(false),
             client: builder.build()?,
             pulls: Semaphore::new(16),
@@ -505,7 +515,12 @@ impl Panel for Xboard {
                     let certificate = self.certificates.get(&id.to_string());
                     Ok(Update::Changed {
                         value: value
-                            .decode(certificate, self.mptcp, self.geodata.as_ref())
+                            .decode(
+                                certificate,
+                                self.mptcp,
+                                self.geodata.as_ref(),
+                                self.domain.as_deref(),
+                            )
                             .await?,
                         etag,
                     })
@@ -678,6 +693,7 @@ mod tests {
             BTreeMap::new(),
             None,
             true,
+            None,
             None,
         )
         .unwrap();

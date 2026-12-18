@@ -51,7 +51,7 @@ done
 # 交互式向导：无参数且带 --interactive（或 TTY 下无参数）时询问是否自动生成配置。
 run_wizard() {
     local answer interface host key ids= mid= deploy= proto=
-    local answer interface host key ids= mid= deploy= proto= cmode= cfile= kfile=
+    local answer interface host key ids= mid= deploy= proto= cmode= cfile= kfile= sni=
     printf '是否自动生成配置文件？[y/N] '
     read -r answer
     [[ $answer == y || $answer == Y ]] || { printf '跳过配置生成，仅安装二进制。\n'; return 0; }
@@ -115,6 +115,8 @@ run_wizard() {
             read -r kfile
         elif [[ $cmode == http || $cmode == dns ]]; then
             printf '提示：证书由 xbnode 运行时经 ACME 自动申请（%s 模式），需面板节点已开启 TLS 且 cert_mode 一致。\n' "$cmode"
+            printf 'SNI 域名（ACME 签发用，需解析到本机）：'
+            read -r sni
         fi
     fi
     if [[ $interface == xbnode ]]; then
@@ -162,6 +164,7 @@ run_wizard() {
     cert_mode=$cmode
     cert_file=$cfile
     key_file=$kfile
+    sni_domain=$sni
 }
 
 # 节点模式预校验：用通信密钥打 V2 handshake，失败时给出明确提示。
@@ -239,11 +242,13 @@ write_config() {
                 printf '    url: %s\n' "$(yaml_string "$api_host")"
                 printf '    machine_id: %s\n' "$machine_id"
                 printf '    token: %s\n' "$(yaml_string "$api_key")"
+                [[ -n $sni_domain ]] && printf '    domain: %s\n' "$(yaml_string "$sni_domain")"
             else
                 printf '    mode: node\n'
                 printf '    url: %s\n' "$(yaml_string "$api_host")"
                 printf '    node_ids: [%s]\n' "${node_ids//,/, }"
                 [[ -n $node_type ]] && printf '    node_type: %s\n' "$(yaml_string "$node_type")"
+                [[ -n $sni_domain ]] && printf '    domain: %s\n' "$(yaml_string "$sni_domain")"
                 if [[ -n $cert_mode && $cert_mode == file ]]; then
                     printf '    tls_certificates:\n'
                     printf '      certificate_file: %s\n' "$(yaml_string "$cert_file")"
