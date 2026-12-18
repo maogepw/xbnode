@@ -17,6 +17,7 @@ cert_mode=
 cert_file=
 key_file=
 interactive=false
+support_domain=true
 while (($#)); do
     case $1 in
         --interface|--api-host|--api-key|--node-id|--machine-id|--node-type)
@@ -242,13 +243,13 @@ write_config() {
                 printf '    url: %s\n' "$(yaml_string "$api_host")"
                 printf '    machine_id: %s\n' "$machine_id"
                 printf '    token: %s\n' "$(yaml_string "$api_key")"
-                [[ -n $sni_domain ]] && printf '    domain: %s\n' "$(yaml_string "$sni_domain")"
+                [[ -n $sni_domain && $support_domain == true ]] && printf '    domain: %s\n' "$(yaml_string "$sni_domain")"
             else
                 printf '    mode: node\n'
                 printf '    url: %s\n' "$(yaml_string "$api_host")"
                 printf '    node_ids: [%s]\n' "${node_ids//,/, }"
                 [[ -n $node_type ]] && printf '    node_type: %s\n' "$(yaml_string "$node_type")"
-                [[ -n $sni_domain ]] && printf '    domain: %s\n' "$(yaml_string "$sni_domain")"
+                [[ -n $sni_domain && $support_domain == true ]] && printf '    domain: %s\n' "$(yaml_string "$sni_domain")"
                 if [[ -n $cert_mode && $cert_mode == file ]]; then
                     printf '    tls_certificates:\n'
                     printf '      certificate_file: %s\n' "$(yaml_string "$cert_file")"
@@ -315,6 +316,17 @@ else
 fi
 [[ $("$download" --version) == "xbnode ${version#v}" ]] || fail '无法运行当前版本的二进制文件。'
 
+# 探测待装二进制是否支持 domain 字段：旧版（如 v0.0.1）schema 无 domain，写入会导致校验失败。
+if [[ -n $sni_domain ]]; then
+    probe=$(mktemp)
+    printf 'schema_version: 2\nremote_configs:\n  xboard:\n    interface: xbnode\n    mode: node\n    url: "https://probe.example"\n    node_ids: [1]\n    domain: "%s"\n    token: "t"\n' "$sni_domain" > "$probe"
+    if ! "$download" check --config "$probe" >/dev/null 2>&1; then
+        support_domain=false
+        printf '提示：当前二进制不支持 domain 字段，本次配置将省略 domain（升级二进制后重跑即可写入）。\n'
+    fi
+    rm -f -- "$probe"
+fi
+
 config_dir=/etc/xbnode
 config="$config_dir/xbnode.yaml"
 unit=/etc/systemd/system/xbnode.service
@@ -332,6 +344,10 @@ elif [[ -n $panel_interface ]] && ! cmp -s "$config" <(write_config); then
     else
         fail "已有配置 $config，请在文件的 remote_configs 下修改或添加面板。"
     fi
+fi
+# 旧二进制不支持 domain：把已有配置里的 domain 剥掉，避免校验失败。
+if [[ $support_domain == false && -e $config ]]; then
+    sed -i '/^    domain: /d' "$config"
 fi
 
 if ! id xbnode >/dev/null 2>&1; then
