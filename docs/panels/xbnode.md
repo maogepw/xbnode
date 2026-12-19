@@ -65,6 +65,9 @@ bash install.sh --interface xbnode --api-host https://panel.example.com --node-i
 - 交互向导（`--interactive`）选择「独立部署」后依次询问节点 ID、节点传输协议（Shadowsocks/Vless/Vmess/Hysteria2/Trojan/Tuic/AnyTLS，写入 `node_type`）与通信密钥，并用 V2 config 接口预校验密钥与协议；Hysteria2/Tuic/AnyTLS 要求面板节点启用 TLS（QUIC 原生 TLS），Trojan 未开 TLS 会提示。最后打印该节点的独立安装命令。
 - 非交互安装可用 `--node-type` 指定协议（取值同上，大小写不敏感）。
 - 多个独立节点 = 每台节点机各执行一次上述命令（`--node-id` 换成对应节点 ID），互不影响。
+
+卸载：`xbnode-admin uninstall`（停止并移除服务、二进制与管理脚本，询问是否删除 `/etc/xbnode`）。
+
 | `tls_certificates` | 可选，按节点 ID 指定本地 TLS 证书和私钥。 |
 
 一个 Xbnode 进程可以同时连接多台 Xboard 机器、多个 Xboard 节点，也可以同时使用 [V2Node](./v2node.md)、[PPanel](./ppanel.md) 和本地代理配置。每个节点各自同步配置和用户，并独立统计流量。

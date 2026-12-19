@@ -11,7 +11,7 @@ hero:
       link: /configuration-example
     - theme: alt
       text: Linux 一键安装
-      link: https://github.com/maogepw/xbnode/blob/main/README.md#linux-一键安装
+      link: /install
 features:
   - title: 配置参考
     details: 在 xbnode.yaml 中管理进程，在 config.yaml 中配置节点、DNS 和路由。

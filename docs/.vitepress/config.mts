@@ -2,7 +2,7 @@ import { slug } from 'github-slugger'
 import { defineConfig } from 'vitepress'
 
 const repository = 'https://github.com/maogepw/xbnode'
-const installGuide = `${repository}/blob/main/README.md#linux-一键安装`
+const installGuide = '/install'
 const protocols = [
   ['SOCKS5', 'socks5'],
   ['VLESS', 'vless'],
