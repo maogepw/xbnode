@@ -21,7 +21,7 @@ interactive=false
 support_domain=true
 while (($#)); do
     case $1 in
-        --interface|--api-host|--api-key|--node-id|--machine-id|--node-type)
+        --interface|--api-host|--api-key|--node-id|--machine-id|--node-type|--domain)
             [[ -n ${2:-} ]] || fail "$1 需要填写值。"
             case $1 in
                 --interface) panel_interface=$2 ;;
@@ -30,6 +30,7 @@ while (($#)); do
                 --node-id) node_ids=$2 ;;
                 --machine-id) machine_id=$2 ;;
                 --node-type) node_type=$2 ;;
+                --domain) sni_domain=$2 ;;
             esac
             shift 2
             ;;
@@ -38,7 +39,7 @@ while (($#)); do
             shift
             ;;
         -h|--help)
-            printf '用法：bash install.sh [版本号] [--interface v2node|xbnode --api-host URL (--node-id ID[,ID] | --machine-id ID) --api-key KEY [--node-type 协议]]\n      bash install.sh --interactive   交互式向导（参考 V2bX 安装方式，含核心协议选择）\n'
+            printf '用法：bash install.sh [版本号] [--interface v2node|xbnode --api-host URL (--node-id ID[,ID] | --machine-id ID) --api-key KEY [--node-type 协议] [--domain 域名]]\n      bash install.sh --interactive   交互式向导（参考 V2bX 安装方式，含核心协议选择）\n'
             exit 0
             ;;
         --*) fail "未知选项：$1" ;;
