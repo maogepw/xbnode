@@ -183,7 +183,7 @@ impl Xboard {
         domain: Option<String>,
     ) -> Result<Self> {
         let node_type = node_type
-            .map(|value| value.trim().to_owned())
+            .map(|value| value.trim().to_lowercase())
             .filter(|value| !value.is_empty());
         Self::build(
             url,
